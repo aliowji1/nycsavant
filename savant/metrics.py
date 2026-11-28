@@ -262,5 +262,10 @@ def segment_aggregates(arr: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def segment_normals(hourly: pd.DataFrame) -> pd.Series:
-    """Normal running time per segment and hour: median of the daily medians."""
-    return hourly.groupby(["route_id", "from", "to", "hour"]).med_actual.median().rename("normal")
+    """Normal running time per segment and hour: median over days of that day's
+    average. Averages, not medians, because the delay index compares an average
+    (sum_actual / n) against it; comparing an average to a median reads slow
+    whenever running times have a long tail, which they always do."""
+    daily = (hourly.sum_actual / hourly.n).rename("avg")
+    return (pd.concat([hourly[["route_id", "from", "to", "hour"]], daily], axis=1)
+            .groupby(["route_id", "from", "to", "hour"]).avg.median().rename("normal"))
