@@ -87,7 +87,7 @@ def marey(arr: pd.DataFrame, lines: dict, dates: list[str]):
 # ======================================================================= savant
 def savant_subway(trips: pd.DataFrame, st_names: dict):
     t = trips.copy()
-    slots = metrics.stat_lines(t, "slot", min_trips=5)
+    slots = metrics.stat_lines(t, "slot", min_trips=config.MIN_RUNS_FOR_SLOT)
     meta = t.drop_duplicates("slot").set_index("slot")
     slots = slots.join(meta[["route_id", "direction_id", "origin", "terminal", "sched_start", "service"]], on="slot")
     slots["label"] = [f"{svc} {fmt_time(s)} from {st_names.get(o, o)}"
@@ -292,6 +292,7 @@ def run(window_days: int = 28, simulated: bool = False):
     dump({"generated": dt.datetime.now().isoformat(timespec="minutes"), "dates": dates,
           "simulated": simulated, "buses": nbus,
           "definitions": {"on_sched": config.ON_SCHED,
-                          "replacement_pctl": config.REPLACEMENT_PCTL, "min_trips": config.MIN_TRIPS_FOR_RANK}},
+                          "replacement_pctl": config.REPLACEMENT_PCTL, "min_trips": config.MIN_TRIPS_FOR_RANK,
+                          "min_slot_runs": config.MIN_RUNS_FOR_SLOT}},
          "meta.json")
     print(f"exported {len(dates)} days to {config.SITE_DATA}")

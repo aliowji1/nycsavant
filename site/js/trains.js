@@ -25,7 +25,7 @@ S.pages.trains = async (root, params) => {
       <label>Hours<select id="t-win">${Object.entries(WINDOWS).map(([k, v]) => `<option value="${k}" ${k === win ? "selected" : ""}>${v[2]}</option>`).join("")}</select></label>
     </div>
     <div class="card" style="padding:10px 6px 6px">
-      <div id="t-strip" style="position:sticky;top:56px;background:var(--surface-1);z-index:5"></div>
+      <div id="t-strip" style="position:sticky;top:56px;background:var(--surface-1);z-index:5;overflow:hidden"></div>
       <div id="t-marey" class="chart scrollx"></div>
     </div>
     <h2>Every trip, lined up at the start</h2>
@@ -51,7 +51,7 @@ S.pages.trains = async (root, params) => {
 
   const lt = S.objs(lines);
   S.table(root.querySelector("#t-count"), [
-    { key: "route_id", label: "Line", cls: "l", html: (r) => S.bullet(r.route_id) },
+    { key: "route_id", label: "Line", cls: "l", html: (r) => S.lineCell(r.route_id) },
     { key: "avg_trips_Weekday", label: "Weekday", fmt: S.fmt.num },
     { key: "avg_trips_Saturday", label: "Saturday", fmt: S.fmt.num },
     { key: "avg_trips_Sunday", label: "Sunday", fmt: S.fmt.num },
@@ -78,6 +78,9 @@ function stationName(net) {
 function marey(el, stripEl, L, order, trips, win, net) {
   const name = stationName(net);
   const W = Math.max(760, el.clientWidth), m = { t: 4, r: 70, b: 10, l: 52 };
+  // on narrow screens the chart scrolls sideways; keep the sticky station labels in step
+  el.onscroll = () => { stripEl.scrollLeft = el.scrollLeft; };
+  stripEl.scrollLeft = el.scrollLeft;
   const [h0, h1] = win, pxPerHour = h1 - h0 > 10 ? 150 : 230;
   const H = (h1 - h0) * pxPerHour + m.t + m.b;
   const x = d3.scaleLinear([0, order.dist_m[order.dist_m.length - 1]], [m.l, W - m.r]);

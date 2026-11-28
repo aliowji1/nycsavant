@@ -77,3 +77,4 @@ ON_SCHED = {"subway": (10 ** 6, 300), "bus": (60, 300)}   # (max early s, max la
 # its line (among vehicles with enough trips).
 REPLACEMENT_PCTL = 0.20
 MIN_TRIPS_FOR_RANK = 20
+MIN_RUNS_FOR_SLOT = 5      # a scheduled subway trip runs once per service day

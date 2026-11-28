@@ -36,7 +36,7 @@ S.pages.about = async (root) => {
     Rates are first shrunk toward the line average as if each vehicle had 10 extra average trips, so a handful of lucky or unlucky runs can't set the bar.</li>
     <li><b>TAR, trips above replacement:</b> on-schedule trips minus the trips a replacement-level vehicle would have delivered with the same workload.
     A bus with 60 trips, 48 on schedule, on a route whose replacement rate is 60% has 48 − 36 = <b>12 TAR</b>.</li>
-    <li><b>Rank:</b> by TAR, within the line the vehicle ran most. Buses need ${meta.definitions.min_trips}+ complete trips; scheduled subway trips need 5 runs.</li>
+    <li><b>Rank:</b> by TAR, within the line the vehicle ran most. Buses need ${meta.definitions.min_trips}+ complete trips; scheduled subway trips need ${meta.definitions.min_slot_runs || 5} runs.</li>
     <li><b>Train speed vs. normal:</b> actual time between consecutive stations divided by the median for that segment and hour, minus one.</li>
   </ul>
 

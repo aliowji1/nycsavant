@@ -76,7 +76,17 @@ async function busesView(body, params) {
   const filter = () => {
     const s = body.querySelector("#bus-q").value.trim(), rt = body.querySelector("#bus-r").value;
     const qual = body.querySelector("#bus-qual").value === "1";
-    tbl.redraw(rows.filter((r) => (!qual || r.qualified) && (!rt || r.line === rt) && (!s || r.fleet.includes(s))));
+    const match = (r) => (!rt || r.line === rt) && (!s || r.fleet.includes(s));
+    const all = rows.filter(match);
+    let empty = "No buses match.";
+    if (qual && all.length) {
+      const most = d3.max(all, (r) => r.trips);
+      empty = `None of the ${S.fmt.num(all.length)} matching bus${all.length > 1 ? "es" : ""} has ${S.cfg.min_trips}+ trips yet
+        (the most is ${most}). <a id="bus-showall">Show all buses</a>`;
+    }
+    tbl.redraw(all.filter((r) => !qual || r.qualified), empty);
+    const a = body.querySelector("#bus-showall");
+    if (a) a.onclick = () => { body.querySelector("#bus-qual").value = "0"; filter(); };
   };
   body.querySelectorAll("#bus-q,#bus-r,#bus-qual").forEach((e) => (e.oninput = filter));
 
@@ -152,6 +162,7 @@ async function tripsView(body, params) {
     </div>
     <h2>Every scheduled trip on a line</h2>
     <div class="controls"><div class="routes-picker" id="rp"></div></div>
+    <p class="note" id="slots-note"></p>
     <div class="tablewrap" id="slots"></div>`;
   const cols = (withRoute) => [
     ...(withRoute ? [{ key: "route_id", label: "", cls: "l", html: (r) => S.bullet(r.route_id, "sm") }] : []),
@@ -163,15 +174,22 @@ async function tripsView(body, params) {
     { key: "tar", label: "TAR", fmt: (x) => S.fmt.num(x, 1) },
   ];
   const obj = (rows) => rows.map((r) => Object.fromEntries(top.cols.map((c, i) => [c, r[i]])));
-  S.table(body.querySelector("#best"), cols(true), obj(top.best), { sort: "tar", limit: 12 });
-  S.table(body.querySelector("#worst"), cols(true), obj(top.worst), { sort: "tar", desc: false, limit: 12 });
+  const minRuns = S.cfg.min_slot_runs || 5;
+  const notYet = `No scheduled trip has ${minRuns} runs yet. Each one runs once per service day, so rankings start
+    after about ${minRuns} weekdays of data (${minRuns} weekends for weekend trips).`;
+  S.table(body.querySelector("#best"), cols(true), obj(top.best), { sort: "tar", limit: 12, empty: notYet });
+  S.table(body.querySelector("#worst"), cols(true), obj(top.worst), { sort: "tar", desc: false, limit: 12, empty: notYet });
   const rp = body.querySelector("#rp");
   rp.innerHTML = routes.map((r) => `<button data-r="${r}" class="${r === route ? "on" : ""}">${S.bullet(r)}</button>`).join("");
   const draw = async () => {
     const blob = await S.load(`slots/${route}.json`);
-    const rows = S.objs(blob).filter((r) => r.qualified);
+    const all = S.objs(blob), q = all.filter((r) => r.qualified);
+    // until trips qualify, list them all (unranked) so the line isn't just an empty table
+    const rows = q.length ? q : all;
+    body.querySelector("#slots-note").textContent = q.length ? "" :
+      `Not ranked yet: a trip needs ${minRuns} runs. Showing every trip seen so far, sorted by on-schedule rate.`;
     S.table(body.querySelector("#slots"), cols(false).concat([{ key: "rank_line", label: "Line rank", desc: false,
-      fmt: (x) => x == null ? "–" : S.fmt.num(x) }]), rows, { sort: "tar" });
+      fmt: (x) => x == null ? "–" : S.fmt.num(x) }]), rows, { sort: q.length ? "tar" : "on_sched_rate", empty: "No trips on this line yet." });
   };
   rp.querySelectorAll("button").forEach((b) => (b.onclick = () => {
     route = b.dataset.r; rp.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
@@ -196,7 +214,7 @@ async function linesView(body) {
     return `<svg width="${w}" height="${h}"><path d="${p}" fill="none" stroke="var(--ink-2)" stroke-width="1.5"/></svg>`;
   };
   S.table(body.querySelector("#lines"), [
-    { key: "route_id", label: "Line", cls: "l", html: (r) => S.bullet(r.route_id) },
+    { key: "route_id", label: "Line", cls: "l", html: (r) => S.lineCell(r.route_id) },
     { key: "avg_trips_Weekday", label: "Trips/wkday", fmt: S.fmt.num },
     { key: "avg_trips_Saturday", label: "Sat", fmt: S.fmt.num },
     { key: "avg_trips_Sunday", label: "Sun", fmt: S.fmt.num },

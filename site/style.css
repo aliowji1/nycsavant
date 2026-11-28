@@ -99,6 +99,8 @@ select, input[type=search] { font: inherit; font-size: 14px; color: var(--ink); 
 .bullet.sm { width: 18px; height: 18px; font-size: 11px; vertical-align: -4px; }
 .bullet.lg { width: 34px; height: 34px; font-size: 20px; vertical-align: -9px; }
 .bullet.diamond { border-radius: 3px; transform: rotate(45deg); }
+.linecell { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.linecell .bullet { vertical-align: 0; }
 .bullet.diamond > span { transform: rotate(-45deg); }
 .busroute { display: inline-block; background: #0039a6; color: #fff; font-weight: 700; font-size: 12px; padding: 2px 6px; border-radius: 3px; }
 .busroute.sbs { background: #00aeef; }
@@ -149,7 +151,11 @@ svg text { font-family: var(--font); fill: var(--ink-2); font-size: 11px; }
 .axis text { fill: var(--ink-3); }
 .gridline line { stroke: var(--grid); }
 .gridline path { display: none; }
-.chart { position: relative; }
+.chart { position: relative; overflow-x: auto; }
+.segcell { display: flex; gap: 8px; align-items: flex-start; }
+.segcell .bullet { flex: none; margin-top: 1px; }
+table.t tr.empty td { text-align: left; color: var(--ink-2); padding: 18px 12px; white-space: normal; cursor: default; }
+table.t tr.empty td a { cursor: pointer; color: var(--ink); text-decoration: underline; }
 .tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--ink); border: 1px solid var(--rule);
   border-radius: 6px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.14); z-index: 50; max-width: 300px; line-height: 1.4; }
 .tip b { font-weight: 600; }

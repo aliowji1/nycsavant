@@ -30,20 +30,25 @@ S.fmt = {
 /* ---------- routes ---------- */
 S.lineInfo = {};
 S.routeOrder = ["1","2","3","4","5","6","6X","7","7X","A","C","E","B","D","F","FX","M","G","J","Z","L","N","Q","R","W","GS","FS","H","SI"];
+S.shuttleName = { GS: "42 St Shuttle", FS: "Franklin Av Shuttle", H: "Rockaway Park Shuttle" };
 S.label = (r) => ({ GS: "S", FS: "S", H: "S", "6X": "6", "7X": "7", FX: "F" }[r] || r);
 S.bullet = (r, size = "") => {
   const L = S.lineInfo[r] || { color: "#808183", text: "#fff" };
   const diamond = /X$/.test(r) ? " diamond" : "";
   const txt = r === "SI" ? "SIR" : S.label(r);
   const fs = r === "SI" ? "font-size:9px;" : "";
-  return `<span class="bullet ${size}${diamond}" title="${r}" style="background:${L.color};color:${L.text};${fs}"><span>${txt}</span></span>`;
+  return `<span class="bullet ${size}${diamond}" title="${S.shuttleName[r] || r}" style="background:${L.color};color:${L.text};${fs}"><span>${txt}</span></span>`;
 };
+// bullet plus the shuttle's name, for tables where three plain "S" bullets would look identical
+S.lineCell = (r, size = "") => S.shuttleName[r]
+  ? `<span class="linecell">${S.bullet(r, size)}<span class="muted">${S.shuttleName[r].replace(" Shuttle", "")}</span></span>`
+  : S.bullet(r, size);
 // the same bullet drawn in SVG, for labels inside charts (HTML in a foreignObject
 // gets clipped, and Safari misplaces rotated diamonds there)
 S.svgBullet = (sel, r, cx, cy, d = 16) => {
   const L = S.lineInfo[r] || { color: "#808183", text: "#fff" };
   const g = sel.append("g").attr("transform", `translate(${cx},${cy})`);
-  g.append("title").text(r);
+  g.append("title").text(S.shuttleName[r] || r);
   if (/X$/.test(r)) {
     const s = d / Math.SQRT2;
     g.append("rect").attr("x", -s / 2).attr("y", -s / 2).attr("width", s).attr("height", s).attr("rx", 2)
@@ -78,7 +83,7 @@ S.untip = () => { tipEl().hidden = true; };
 
 /* ---------- sortable table ----------
    cols: [{key, label, fmt?, cls?, html?}]  rows: array of objects */
-S.table = (el, cols, rows, { sort, desc = true, onClick, rank = true, limit } = {}) => {
+S.table = (el, cols, rows, { sort, desc = true, onClick, rank = true, limit, empty } = {}) => {
   let key = sort || cols[0].key, d = desc;
   const wrap = d3.select(el).html("");
   const table = wrap.append("table").attr("class", "t");
@@ -96,12 +101,17 @@ S.table = (el, cols, rows, { sort, desc = true, onClick, rank = true, limit } = 
       return (typeof x === "string" ? x.localeCompare(y) : x - y) * (d ? -1 : 1);
     });
     const shown = limit ? s.slice(0, limit) : s;
-    const tr = body.selectAll("tr").data(shown).join("tr").on("click", (_, r) => onClick && onClick(r));
+    body.selectAll("tr.empty").remove();
+    const tr = body.selectAll("tr:not(.empty)").data(shown).join("tr").on("click", (_, r) => onClick && onClick(r));
     tr.html((r, i) => (rank ? `<td class="l rank">${i + 1}</td>` : "") + cols.map((c) =>
       `<td class="${c.cls || ""}">${c.html ? c.html(r) : c.fmt ? c.fmt(r[c.key]) : r[c.key] ?? "–"}</td>`).join(""));
+    if (!shown.length && empty) {
+      const msg = typeof empty === "function" ? empty() : empty;
+      body.append("tr").attr("class", "empty").append("td").attr("colspan", cols.length + (rank ? 1 : 0)).html(msg);
+    }
   }
   draw();
-  return { redraw: (newRows) => { rows = newRows; draw(); } };
+  return { redraw: (newRows, newEmpty) => { rows = newRows; if (newEmpty !== undefined) empty = newEmpty; draw(); } };
 };
 
 /* rows-from-cols helper for the compact JSON the exporter writes */

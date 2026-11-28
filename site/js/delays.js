@@ -132,10 +132,9 @@ S.pages.delays = async (root) => {
   // ---------- worst segments ----------
   const rows = S.objs(segs).slice(0, 300);
   S.table(root.querySelector("#d-segs"), [
-    { key: "route_id", label: "", cls: "l", html: (r) => S.bullet(r.route_id, "sm") },
-    { key: "from", label: "Segment", cls: "l wrap", html: (r) => `${name(r.from)} → ${name(r.to)}` },
+    { key: "from", label: "Segment", cls: "l wrap", html: (r) => `<span class="segcell">${S.bullet(r.route_id, "sm")}<span>${name(r.from)} → ${name(r.to)}</span></span>` },
     { key: "sched", label: "Sched", fmt: S.fmt.mins, desc: false },
     { key: "median", label: "Average", fmt: S.fmt.mins },
-    { key: "lost_min_per_day", label: "Min lost/day", fmt: (x) => S.fmt.num(x, 0) },
+    { key: "lost_min_per_day", label: "Lost/day", title: "Minutes lost per day, all trains", fmt: (x) => S.fmt.num(x, 0) },
   ], rows, { sort: "lost_min_per_day" });
 };
