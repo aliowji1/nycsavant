@@ -122,7 +122,12 @@ S.pages.delays = async (root) => {
     const di = Math.floor(hb / 24);
     title.textContent = `Train speed, ${S.fmt.date(days[di])} ${S.fmt.clock((hb % 24) * 3600)}`;
   }
-  paintMap(Math.min(dw.hourly.length - 1, 8 + 24 * Math.max(0, days.findIndex((d) => new Date(d + "T12:00").getDay() === 2))));
+  // open on a weekday 8 AM rush that has data (latest first), else the latest hour with data
+  const has = (hb) => (dw.hourly[hb] || []).some((v) => v != null);
+  const weekdays = days.map((d, i) => [d, i]).filter(([d]) => { const w = new Date(d + "T12:00").getDay(); return w > 0 && w < 6; });
+  let start = weekdays.reverse().map(([, i]) => i * 24 + 8).find(has);
+  if (start == null) start = d3.range(dw.hourly.length).reverse().find(has) ?? 0;
+  paintMap(start);
 
   // ---------- worst segments ----------
   const rows = S.objs(segs).slice(0, 300);
