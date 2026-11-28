@@ -197,6 +197,16 @@ def short_key(key: str) -> str:
     return f"{origin}_{route}..{tail[:1]}"
 
 
+def canon_key(key: str) -> str:
+    """One spelling for a trip key. Feeds disagree on the dots: the schedule has
+    '000600_SI..S03R' and '000000_FS.S01R', realtime has '000600_SI.S03R' and
+    '000950_FS.N01R..'. All become origin_route..rest."""
+    origin, _, rest = key.partition("_")
+    route, _, tail = rest.partition(".")
+    tail = tail.strip(".")
+    return f"{origin}_{route}..{tail}" if tail else f"{origin}_{route}"
+
+
 def canonical_order(patterns: Counter) -> list[str]:
     """Pick the stop pattern that covers the most stop-visits for a route/direction."""
     best = max(patterns.items(), key=lambda kv: kv[1] * len(kv[0]))

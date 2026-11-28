@@ -122,14 +122,26 @@ def load_subway_schedule(date: dt.date, columns=None) -> pd.DataFrame:
 def match_subway_schedule(df: pd.DataFrame, date: dt.date, return_sched: bool = False):
     """Attach the scheduled trip, stop sequence and times. Uses the supplemented
     schedule fetched closest before the day, so planned work is matched too."""
-    sched = load_subway_schedule(date, ["trip_id", "trip_key", "short_key", "service_id",
+    sched = load_subway_schedule(date, ["trip_id", "trip_key", "short_key", "route_id", "service_id",
                                         "station", "seq", "arr", "dep"])
-    full = sched.drop_duplicates("trip_key").set_index("trip_key").trip_id
-    short = sched.drop_duplicates("short_key").set_index("short_key").trip_id
+    # match on one spelling of the key: feeds disagree on the dots ('SI.S03R' vs 'SI..S03R')
+    keys = sched.drop_duplicates("trip_id")[["trip_id", "trip_key"]]
+    keys["canon"] = keys.trip_key.map(gtfs_static.canon_key)
+    keys["short"] = keys.canon.map(gtfs_static.short_key)
+    full = keys.drop_duplicates("canon").set_index("canon").trip_id
+    short = keys.drop_duplicates("short").set_index("short").trip_id
     ids = pd.Series(df.rt_trip_id.unique())
-    m = ids.map(full)
-    m = m.fillna(ids.map(gtfs_static.short_key).map(short))
+    norm = ids.map(gtfs_static.canon_key)
+    m = norm.map(full)
+    m = m.fillna(norm.map(gtfs_static.short_key).map(short))
     df = df.merge(pd.DataFrame({"rt_trip_id": ids, "trip_id": m}), on="rt_trip_id", how="left")
+    # a realtime route the schedule doesn't know (the SIR feed sometimes says 'SS'):
+    # take the matched trip's route. Known routes keep their own, since 6X trips
+    # carry 6 trip ids and would otherwise turn into 6.
+    known = set(sched.route_id.unique())
+    route = sched.drop_duplicates("trip_id").set_index("trip_id").route_id
+    odd = ~df.route_id.astype(str).isin(known) & df.trip_id.notna()
+    df.loc[odd, "route_id"] = df.loc[odd, "trip_id"].map(route)
     s = sched[["trip_id", "station", "seq", "arr", "dep"]].rename(
         columns={"arr": "sched_arr", "dep": "sched_dep", "seq": "sched_seq"})
     s = s.drop_duplicates(["trip_id", "station"])
