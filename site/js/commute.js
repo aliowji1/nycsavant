@@ -7,7 +7,9 @@ S.pages.commute = async (root, params) => {
   const routes = S.sortRoutes(Object.keys(net.lines));
   let route = params.get("route") || "Q";
   if (!routes.includes(route)) route = routes[0];
-  const weekdays = meta.dates.filter((d) => { const w = new Date(d + "T12:00").getDay(); return w > 0 && w < 6; });
+  // days that ran a weekday schedule: holidays like Thanksgiving run a Sunday schedule and don't count
+  const weekdays = meta.dates.filter((d) => meta.daytypes ? meta.daytypes[d] === "Weekday"
+    : (new Date(d + "T12:00").getDay() % 6 !== 0));
   root.innerHTML = `
     <div class="kicker">Your commute</div>
     <h1>How long will it actually take?</h1>

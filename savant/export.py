@@ -290,6 +290,7 @@ def run(window_days: int = 28, simulated: bool = False):
     if len(bt):
         nbus = len(savant_buses(metrics.score_bus(bt)))
     dump({"generated": dt.datetime.now().isoformat(timespec="minutes"), "dates": dates,
+          "daytypes": {d: metrics.daytype(d) for d in dates},
           "simulated": simulated, "buses": nbus,
           "definitions": {"on_sched": config.ON_SCHED,
                           "replacement_pctl": config.REPLACEMENT_PCTL, "min_trips": config.MIN_TRIPS_FOR_RANK,
