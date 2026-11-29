@@ -30,7 +30,7 @@ S.pages.about = async (root) => {
     <li><b>Complete trip:</b> seen at its first and last stop, and at 80% or more of its scheduled stops.</li>
     <li><b>On schedule:</b> subway trips arrive at the terminal no more than 5 minutes late (the MTA's terminal on-time standard; early is fine).
     Bus trips arrive between ${e / 60} minute early and ${l / 60} minutes late (the MTA's bus on-time standard).</li>
-    <li><b>Time saved per trip:</b> the typical runtime for the same route, direction, pattern, day type and starting hour, minus this trip's runtime.
+    <li><b>Time saved per trip:</b> the typical runtime for the same route, direction, pattern, day type and starting hour, minus this trip's runtime. A bus or trip shows the median of these over its trips, so one very slow run doesn't swamp the rest.
     Positive means faster than usual.</li>
     <li><b>Replacement level:</b> the on-schedule rate of the 20th-percentile vehicle (or scheduled trip) on the same line, among those with enough trips to rank.
     Rates are first shrunk toward the line average as if each vehicle had 10 extra average trips, so a handful of lucky or unlucky runs can't set the bar.</li>

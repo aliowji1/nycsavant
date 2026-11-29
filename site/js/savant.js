@@ -67,7 +67,7 @@ async function busesView(body, params) {
     { key: "line", label: "Route", cls: "l", html: (r) => S.busRoute(r.line) },
     { key: "trips", label: "Trips", fmt: S.fmt.num },
     { key: "on_sched_rate", label: "On sched", fmt: S.fmt.pct },
-    { key: "time_saved", label: "Saved/trip", fmt: S.fmt.mmss, title: "Typical runtime minus actual, minutes:seconds" },
+    { key: "time_saved", label: "Saved/trip", fmt: S.fmt.mmss, title: "On its median trip: typical runtime for that hour minus actual, minutes:seconds" },
     { key: "median_delay", label: "Med. delay", fmt: S.fmt.mmss, desc: false },
     { key: "tar", label: "TAR", fmt: (x) => S.fmt.num(x, 1) },
     { key: "rank_line", label: "Route rank", html: (r) => r.rank_line_txt, desc: false },

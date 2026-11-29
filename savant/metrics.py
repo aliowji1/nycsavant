@@ -185,7 +185,7 @@ def stat_lines(t: pd.DataFrame, entity: str, line_col: str = "route_id", min_tri
     s = pd.DataFrame({
         "trips": g.size(),
         "on_sched": g.on_sched.sum(),
-        "time_saved": g.time_saved.mean(),
+        "time_saved": g.time_saved.median(),
         "median_delay": g.end_delay.median(),
         "line": g[line_col].agg(lambda x: x.value_counts().index[0]),
         "lines": g[line_col].agg(lambda x: " ".join(x.value_counts().index[:4])),
@@ -216,7 +216,7 @@ def line_table(t: pd.DataFrame) -> pd.DataFrame:
     g = c.groupby("route_id")
     out = pd.DataFrame({"trips": g.size(), "on_sched_rate": g.on_sched.mean(),
                         "median_delay": g.end_delay.median(), "p90_delay": g.end_delay.quantile(0.9),
-                        "time_saved": g.time_saved.mean(), "median_runtime": g.runtime.median(),
+                        "time_saved": g.time_saved.median(), "median_runtime": g.runtime.median(),
                         "days": g.date.nunique()})
     t2 = t.assign(daytype=t.service)
     daily = t2.groupby(["route_id", "daytype", "date"]).size().groupby(["route_id", "daytype"]).mean().unstack()
@@ -228,7 +228,7 @@ def line_table(t: pd.DataFrame) -> pd.DataFrame:
 
 # ======================================================================= segments
 def segment_rows(arr: pd.DataFrame) -> pd.DataFrame:
-    """Consecutive observed stops within a train trip: actual vs scheduled time."""
+    """Neighbouring stops within a train trip: actual vs scheduled time."""
     a = arr.dropna(subset=["sched_arr"]).sort_values(["date", "rt_trip_id", "arr"])
     same = (a.rt_trip_id.values[1:] == a.rt_trip_id.values[:-1]) & (a.date.values[1:] == a.date.values[:-1])
     prev, nxt = a.iloc[:-1][same], a.iloc[1:][same]
@@ -238,7 +238,10 @@ def segment_rows(arr: pd.DataFrame) -> pd.DataFrame:
         "actual": nxt.arr.values - prev.arr.values,
         "sched": nxt.sched_arr.values - prev.sched_arr.values,
     })
-    seg = seg[(seg.actual > 0) & (seg.sched > 0) & (seg.actual < 3 * 3600)]
+    # only neighbouring scheduled stops: when a stop in between was dropped in
+    # cleaning, the pair would draw as a long chord and mix two segments' times
+    adjacent = (nxt.sched_seq.values - prev.sched_seq.values) == 1
+    seg = seg[adjacent & (seg.actual > 0) & (seg.sched > 0) & (seg.actual < 3 * 3600)]
     seg["hour"] = (seg.t // 3600).astype(int) % 24
     seg["bin"] = (seg.t // 600).clip(0, 143).astype(int)
     return seg

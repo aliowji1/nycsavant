@@ -107,7 +107,7 @@ def savant_buses(trips: pd.DataFrame):
     s = metrics.stat_lines(trips, "vehicle")
     s["fleet"] = s.vehicle.str.replace("MTA NYCT_", "", regex=False).str.replace("MTABC_", "", regex=False)
     daily = (trips[trips.complete].groupby(["vehicle", "date"])
-             .agg(n=("on_sched", "size"), on=("on_sched", "sum"), ts=("time_saved", "mean")).reset_index())
+             .agg(n=("on_sched", "size"), on=("on_sched", "sum"), ts=("time_saved", "median")).reset_index())
     dd = {v: records(g, ["date", "n", "on", "ts"]) for v, g in daily.groupby("vehicle")}
     cols = ["fleet", "line", "lines", "trips", "on_sched", "on_sched_rate", "time_saved", "median_delay",
             "tar", "rank_line", "line_size", "rank_all", "replacement_rate", "days", "qualified"]
