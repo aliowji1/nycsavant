@@ -168,7 +168,10 @@ def _add_trip_scores(t: pd.DataFrame, bucket: list[str], mode: str, value: str =
     """time_saved = typical value for the bucket minus this trip's value
     (value is runtime for the subway, runtime-vs-schedule excess for buses)."""
     c = t[t.complete]
-    typical = c.groupby(bucket)[value].median().rename("typical_" + value)
+    # a bucket needs a few trips for "typical" to mean anything; a lone trip would
+    # always score exactly 0 and pull every median to 0:00
+    g = c.groupby(bucket)[value]
+    typical = g.median().where(g.size() >= 3).rename("typical_" + value)
     t = t.merge(typical, left_on=bucket, right_index=True, how="left")
     t["time_saved"] = t["typical_" + value] - t[value]
     early, late = config.ON_SCHED[mode]
