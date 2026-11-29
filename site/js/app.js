@@ -22,12 +22,13 @@
       root.innerHTML = `<div class="empty">Something went wrong loading this page: ${e.message}</div>`;
     }
   }
+  // the page, plus the sub-view or mode within it: changing either re-renders
+  const key = () => location.hash.split("?")[0] + (location.hash.match(/[?&](mode|v)=[^&]*/) || [""])[0];
   let last = "";
   window.addEventListener("hashchange", () => {
     // replaceState updates inside a page don't fire hashchange; only real navigation re-renders
-    const p = location.hash.split("?")[0];
-    if (p !== last || location.hash.includes("v=")) { last = p; route(); }
+    if (key() !== last || location.hash.includes("v=")) { last = key(); route(); }
   });
-  last = location.hash.split("?")[0];
+  last = key();
   route();
 })();

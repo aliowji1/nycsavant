@@ -182,3 +182,5 @@ table.t tr.empty td a { cursor: pointer; color: var(--ink); text-decoration: und
 .marey-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
 .marey-map { position: sticky; top: 66px; padding: 12px; }
 @media (max-width: 960px) { .marey-grid { grid-template-columns: minmax(0, 1fr); } .marey-map { display: none; } }
+.controls label { min-width: 0; max-width: 100%; }
+.controls select { max-width: 100%; }
