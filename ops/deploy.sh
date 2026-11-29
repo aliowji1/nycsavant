@@ -46,6 +46,10 @@ case "${DEPLOY_TARGET:-none}" in
 
     rsync -a --delete --exclude .git site/ "$dir/"
     touch "$dir/.nojekyll"          # serve files as-is, no Jekyll processing
+    # tag script and style links with the code version so browsers fetch new code
+    # right away instead of reusing a cached copy for up to 10 minutes
+    ver="$(git rev-parse --short HEAD 2>/dev/null || date +%s)"
+    sed -i -E "s#(src=\"(js|vendor)/[^\"?]+\.js)\"#\1?v=$ver\"#g; s#(href=\"style\.css)\"#\1?v=$ver\"#" "$dir/index.html"
     g add -A
 
     if [ "$(date +%d)" = "01" ] || [ "${DEPLOY_SQUASH:-0}" = "1" ]; then
