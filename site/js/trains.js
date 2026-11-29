@@ -16,7 +16,8 @@ S.pages.trains = async (root, params) => {
     <h1>A day on the line, one train at a time.</h1>
     <p class="lede">Each line is one train. Stations run left to right and time runs down the page, so a steep line
     is a slow train and a gap between lines is a long wait. This is a <b>Marey diagram</b>, named for Étienne-Jules Marey,
-    who popularized it for French railway timetables in the 1880s. Hover to see where every train was at that moment.</p>
+    who popularized it for French railway timetables in the 1880s. Hover to see where every train was at that moment,
+    on the strip above the chart and on the map beside it. Hover a single line to follow that train.</p>
     <div class="controls">
       <div class="routes-picker" id="t-rp"></div>
     </div>
@@ -24,9 +25,16 @@ S.pages.trains = async (root, params) => {
       <label>Day<select id="t-date">${meta.dates.map((d) => `<option value="${d}" ${d === date ? "selected" : ""}>${S.fmt.date(d)}</option>`).join("")}</select></label>
       <label>Hours<select id="t-win">${Object.entries(WINDOWS).map(([k, v]) => `<option value="${k}" ${k === win ? "selected" : ""}>${v[2]}</option>`).join("")}</select></label>
     </div>
-    <div class="card" style="padding:10px 6px 6px">
-      <div id="t-strip" style="position:sticky;top:56px;background:var(--surface-1);z-index:5;overflow:hidden"></div>
-      <div id="t-marey" class="chart scrollx"></div>
+    <div class="marey-grid">
+      <div class="card" style="padding:10px 6px 6px">
+        <div id="t-strip" style="position:sticky;top:56px;background:var(--surface-1);z-index:5;overflow:hidden"></div>
+        <div id="t-marey" class="chart scrollx"></div>
+      </div>
+      <div class="card marey-map">
+        <div class="map-bar"><div class="map-clock" id="t-mclock"></div><div class="map-count" id="t-mcount"></div></div>
+        <div id="t-map"></div>
+        <p class="note" style="margin:8px 0 0">Move over the diagram to move the clock. <a href="#/map">See every line at once</a></p>
+      </div>
     </div>
     <h2>Every trip, lined up at the start</h2>
     <p class="note">The same trips, each shifted to start at zero. The spread at the bottom is the gap between the fastest and slowest
@@ -64,7 +72,13 @@ S.pages.trains = async (root, params) => {
     const L = net.lines[route];
     const order = (L.dirs["1"] || Object.values(L.dirs)[0]);
     const trips = day[route] || [];
-    marey(root.querySelector("#t-marey"), root.querySelector("#t-strip"), L, order, trips, WINDOWS[win], net);
+    const mapEl = root.querySelector("#t-map");
+    const mini = mapEl.offsetParent ? {
+      map: new S.TrainMap(mapEl, net, { focus: route, height: 420,
+        onHover: (p, ev) => (p ? S.tip(S.tripTip(p, net), ev) : S.untip()) }),
+      clock: root.querySelector("#t-mclock"), count: root.querySelector("#t-mcount"), geo: S.trainGeo(net)[route], route,
+    } : null;
+    marey(root.querySelector("#t-marey"), root.querySelector("#t-strip"), L, order, trips, WINDOWS[win], net, mini);
     aligned(root.querySelector("#t-aligned"), root.querySelector("#t-stops"), L, order, trips, net);
   }
   draw();
@@ -75,7 +89,7 @@ function stationName(net) {
   return (id) => m.get(id) || id;
 }
 
-function marey(el, stripEl, L, order, trips, win, net) {
+function marey(el, stripEl, L, order, trips, win, net, mini) {
   const name = stationName(net);
   const W = Math.max(760, el.clientWidth), m = { t: 4, r: 70, b: 10, l: 52 };
   // on narrow screens the chart scrolls sideways; keep the sticky station labels in step
@@ -127,7 +141,17 @@ function marey(el, stripEl, L, order, trips, win, net) {
   const hit = svg.append("g").attr("fill", "none").attr("stroke", "transparent").attr("stroke-width", 9).selectAll("path").data(vis).join("path")
     .attr("d", (t) => line(t[1].map((s, i) => [s, t[2][i]])));
 
+  let curT = (h0 + 1) * 3600, hoverTrip = null;
+  function drawMini() {
+    if (!mini) return;
+    const pos = S.positionsAt(trips, mini.geo, curT, mini.route);
+    mini.map.draw(pos, { highlight: hoverTrip });
+    mini.clock.textContent = S.fmt.clock(curT);
+    mini.count.textContent = `${pos.length} train${pos.length === 1 ? "" : "s"}`;
+  }
   function positions(t) {
+    curT = t;
+    drawMini();
     dots.selectAll("*").remove();
     clock.text(S.fmt.clock(t));
     for (const tr of trips) {
@@ -149,11 +173,12 @@ function marey(el, stripEl, L, order, trips, win, net) {
     positions(t);
   }).on("mouseleave", () => { cross.style("display", "none"); S.untip(); });
   hit.on("mouseenter", function (ev, t) {
+    hoverTrip = t;
     paths.filter((p) => p === t).attr("stroke-width", 3).raise();
   }).on("mousemove", (ev, t) => {
     const a = t[2][0], b = t[2][t[2].length - 1];
     S.tip(`${S.bullet(L.route, "sm")} <b>${t[3]}</b><br>${name(order.stations[t[1][0]])} ${S.fmt.clock(a)} → ${name(order.stations[t[1][t[1].length - 1]])} ${S.fmt.clock(b)}<br>${Math.round((b - a) / 60)} min, ${t[1].length} stops`, ev);
-  }).on("mouseleave", (ev, t) => { paths.filter((p) => p === t).attr("stroke-width", 1.4); });
+  }).on("mouseleave", (ev, t) => { hoverTrip = null; paths.filter((p) => p === t).attr("stroke-width", 1.4); drawMini(); });
   positions((h0 + 1) * 3600);
 }
 

@@ -107,6 +107,7 @@ select, input[type=search] { font: inherit; font-size: 14px; color: var(--ink); 
 .routes-picker { display: flex; flex-wrap: wrap; gap: 5px; }
 .routes-picker button { border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; outline-offset: 2px; opacity: .45; }
 .routes-picker button.on { opacity: 1; outline: 2px solid var(--ink); }
+.routes-picker button.allbtn { border-radius: 999px; padding: 2px 11px; font-size: 13px; color: var(--ink); border: 1px solid var(--grid); }
 
 /* tables */
 table.t { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -169,3 +170,15 @@ table.t tr.empty td a { cursor: pointer; color: var(--ink); text-decoration: und
 .loading { color: var(--ink-3); padding: 40px 0; }
 .method p, .method li { max-width: 760px; }
 .method code { font-family: var(--mono); font-size: 13px; background: var(--grid); padding: 1px 5px; border-radius: 3px; }
+
+/* map page and the map beside the Marey diagram */
+.map-bar { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+.map-clock { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 92px; }
+.marey-map .map-clock { font-size: 20px; min-width: 70px; }
+.map-count { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.playbtn { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--grid); background: var(--ink); color: var(--surface-1);
+  font-size: 15px; cursor: pointer; flex: none; }
+.timeline { width: 100%; margin: 4px 0 2px; accent-color: var(--ink); }
+.marey-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
+.marey-map { position: sticky; top: 66px; padding: 12px; }
+@media (max-width: 960px) { .marey-grid { grid-template-columns: minmax(0, 1fr); } .marey-map { display: none; } }
