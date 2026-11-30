@@ -164,15 +164,38 @@ def bus_trips(arr: pd.DataFrame) -> pd.DataFrame:
     return score_bus(bus_trip_rows(arr))
 
 
+def _median_without_self(v: pd.Series) -> np.ndarray:
+    """For each value, the median of the rest of its group (leave-one-out)."""
+    x = v.to_numpy(dtype=float)
+    n = len(x)
+    if n < 2:
+        return np.full(n, np.nan)
+    order = np.argsort(x, kind="stable")
+    srt = x[order]
+    pos = np.empty(n, dtype=int)
+    pos[order] = np.arange(n)
+    m = n - 1                                   # size of the rest
+
+    def kth(k):                                 # k-th smallest of the rest, per element
+        return np.where(k < pos, srt[np.minimum(k, n - 1)], srt[np.minimum(k + 1, n - 1)])
+    if m % 2:
+        return kth(np.full(n, m // 2))
+    return (kth(np.full(n, m // 2 - 1)) + kth(np.full(n, m // 2))) / 2
+
+
 def _add_trip_scores(t: pd.DataFrame, bucket: list[str], mode: str, value: str = "runtime") -> pd.DataFrame:
     """time_saved = typical value for the bucket minus this trip's value
     (value is runtime for the subway, runtime-vs-schedule excess for buses)."""
+    t = t.reset_index(drop=True)
     c = t[t.complete]
-    # a bucket needs a few trips for "typical" to mean anything; a lone trip would
-    # always score exactly 0 and pull every median to 0:00
+    # "typical" for a trip is the median of the OTHER trips in its bucket: counting the
+    # trip itself makes the middle trip of every small bucket score exactly 0, which
+    # pulled about a third of buses to 0:00. Needs 3+ other trips to mean anything.
     g = c.groupby(bucket)[value]
-    typical = g.median().where(g.size() >= 3).rename("typical_" + value)
-    t = t.merge(typical, left_on=bucket, right_index=True, how="left")
+    typical = g.median().where(g.size() >= 4).rename("typical_" + value)
+    t = t.join(typical, on=bucket)
+    loo = g.transform(_median_without_self).where(g.transform("size") >= 4)
+    t.loc[loo.index, "typical_" + value] = loo
     t["time_saved"] = t["typical_" + value] - t[value]
     early, late = config.ON_SCHED[mode]
     t["on_sched"] = t.complete & t.end_delay.between(-early, late)
