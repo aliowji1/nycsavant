@@ -27,7 +27,10 @@ S.pages.about = async (root) => {
 
   <h2>Definitions</h2>
   <ul>
-    <li><b>Complete trip:</b> seen at its first and last stop, and at 80% or more of its scheduled stops.</li>
+    <li><b>Complete trip:</b> seen at its first and last stop, and at 80% or more of its scheduled stops. Some feeds drop a train just
+    before its terminal (the Staten Island Railway after Tompkinsville) or pick it up only after its first stop (the D at Norwood). When
+    the missing end is within 6 scheduled minutes of a stop that was seen, its time is estimated from that stop plus the typical time
+    for that hop on other trains the same day.</li>
     <li><b>On schedule:</b> subway trips arrive at the terminal no more than 5 minutes late (the MTA's terminal on-time standard; early is fine).
     Bus trips arrive between ${e / 60} minute early and ${l / 60} minutes late (the MTA's bus on-time standard).</li>
     <li><b>Time saved per trip:</b> the typical runtime for the same route, direction, pattern, day type and starting hour, minus this trip's runtime. A bus or trip shows the median of these over its trips, so one very slow run doesn't swamp the rest.
