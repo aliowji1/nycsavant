@@ -61,7 +61,7 @@ STATIC_URLS = {
 }
 
 POLL_SECONDS = 30
-SUPPLEMENTED_KEEP_DAYS = 14
+SUPPLEMENTED_KEEP_DAYS = 35   # cover the 28-day site window, so any day in it can be rebuilt against the schedule it ran on
 
 # Ridership (NY Open Data, Socrata). Hourly entries by station complex, and
 # origin-destination estimates (used to estimate exits).
