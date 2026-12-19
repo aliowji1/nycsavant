@@ -219,8 +219,30 @@ def ridership(dates: list[str], delay_week: dict):
                          "nwd": [int(x) for x in wprof], "nwe": [int(x) for x in eprof]})
     meta = json.loads((rdir / "meta.json").read_text()) if (rdir / "meta.json").exists() else {}
     dump({"days": days, "system": sysm.astype(int).tolist(), "stations": stations, "meta": meta}, "ridership.json")
-    # attach hourly system entries for the delay week
-    delay_week["entries"] = [sysm[di[d]].astype(int).tolist() if d in di else None for d in delay_week["days"]]
+    # attach hourly system entries for the delay week. Open Data runs a week or more
+    # behind, so a day that isn't published yet gets the typical pattern for its
+    # schedule type (median of the latest 4 published days of that type), flagged.
+    def dtype(d):
+        try:
+            return metrics.daytype(d)
+        except Exception:
+            w = pd.Timestamp(d).weekday()
+            return "Weekday" if w < 5 else "Saturday" if w == 5 else "Sunday"
+    by_type = {}
+    for d in days:
+        by_type.setdefault(dtype(d), []).append(d)
+    entries, typical = [], []
+    for d in delay_week["days"]:
+        if d in di:
+            entries.append(sysm[di[d]].astype(int).tolist()); typical.append(False)
+        elif by_type.get(dtype(d)):
+            recent = by_type[dtype(d)][-4:]
+            entries.append(np.median(sysm[[di[x] for x in recent]], axis=0).astype(int).tolist()); typical.append(True)
+        else:
+            entries.append(None); typical.append(False)
+    delay_week["entries"] = entries
+    delay_week["entries_typical"] = typical
+    delay_week["entries_through"] = days[-1] if days else None
     dump(delay_week, "delay_week.json")
 
 

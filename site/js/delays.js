@@ -14,7 +14,8 @@ S.pages.delays = async (root) => {
       <div class="chart" id="d-week"></div>
       <div class="legend">Train speed vs. normal for that hour
         <span>faster</span><span class="ramp" style="background:linear-gradient(90deg,${S.delayColor(-40)},${S.delayColor(0)},${S.delayColor(40)})"></span><span>slower (+40% or more)</span>
-        <span><i style="background:var(--ink-3);opacity:.35"></i>Entries per hour, all stations</span></div>
+        <span><i style="background:var(--ink-3);opacity:.35"></i>Entries per hour, all stations</span>
+        <span id="d-typnote"></span></div>
     </div>
     <div class="grid2" style="margin-top:16px">
       <div class="card"><h3 style="margin-top:0" id="d-maptitle">Map</h3><div class="chart" id="d-map"></div></div>
@@ -44,9 +45,21 @@ S.pages.delays = async (root) => {
   } else {
     const ya = d3.scaleLinear([0, d3.max(ent) || 1], [m.t + AH, m.t]).nice();
     svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(ya).ticks(3).tickFormat(d3.format("~s")));
-    svg.append("path").datum(ent).attr("fill", "var(--ink-3)").attr("fill-opacity", 0.3)
-      .attr("d", d3.area().defined((d) => d != null).x((_, i) => x(i * 6 + 3)).y0(ya(0)).y1((d) => ya(d)).curve(d3.curveStep));
+    // published days solid; days not published yet show their typical pattern, hatched and lighter
+    const typ = (dw.entries_typical || []).flatMap((t) => new Array(24).fill(!!t));
+    const area = (keep) => d3.area().defined((d, i) => d != null && keep(i)).x((_, i) => x(i * 6 + 3)).y0(ya(0)).y1((d) => ya(d)).curve(d3.curveStep);
+    svg.append("path").datum(ent).attr("fill", "var(--ink-3)").attr("fill-opacity", 0.3).attr("d", area((i) => !typ[i]));
+    if (typ.some(Boolean)) {
+      const pid = "typhatch";
+      svg.append("defs").append("pattern").attr("id", pid).attr("width", 6).attr("height", 6).attr("patternUnits", "userSpaceOnUse")
+        .attr("patternTransform", "rotate(45)").append("rect").attr("width", 2).attr("height", 6).attr("fill", "var(--ink-3)").attr("fill-opacity", 0.45);
+      svg.append("path").datum(ent).attr("fill", `url(#${pid})`).attr("stroke", "var(--ink-3)").attr("stroke-opacity", 0.5)
+        .attr("stroke-dasharray", "3 3").attr("d", area((i) => typ[i]));
+    }
   }
+  const nTyp = (dw.entries_typical || []).filter(Boolean).length;
+  const tn = root.querySelector("#d-typnote");
+  if (tn) tn.innerHTML = nTyp ? `<i style="background:repeating-linear-gradient(45deg,var(--ink-3) 0 2px,transparent 2px 5px);opacity:.7"></i>Typical for that day${dw.entries_through ? `, actual published through ${S.fmt.date(dw.entries_through)}` : ""}` : "";
   const top = m.t + AH + 12;
   const cw = (W - m.l - m.r) / nb;
   rowsData.forEach((row, ri) => {
@@ -75,7 +88,9 @@ S.pages.delays = async (root) => {
       const di = Math.floor(bin / 144), sec = (bin % 144) * 600, hb = di * 24 + Math.floor(sec / 3600);
       const ri = Math.floor((py - top) / RH);
       let html = `<b>${S.fmt.date(days[di])}, ${S.fmt.clock(sec)}</b>`;
-      if (hasEnt && ent[hb] != null) html += `<br>${S.fmt.num(ent[hb])} entries that hour`;
+      if (hasEnt && ent[hb] != null) html += (dw.entries_typical || [])[di]
+        ? `<br>about ${S.fmt.num(ent[hb])} entries (typical for this day; actual not published yet)`
+        : `<br>${S.fmt.num(ent[hb])} entries that hour`;
       if (ri >= 0 && ri < rowsData.length) {
         const v = rowsData[ri].v[bin];
         html += `<br>${S.bullet(rowsData[ri].r, "sm")} ${v == null ? "no trains" : `${S.fmt.signed(v, 0)}% vs. normal`}`;

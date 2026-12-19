@@ -79,6 +79,43 @@ def subway_static_meta(dates=None) -> pd.DataFrame:
     }).reset_index()
 
 
+END_GAP_S = 360   # an unseen first or last stop this close (scheduled) to a seen one is estimated
+
+
+def _fill_missing_ends(t: pd.DataFrame, a: pd.DataFrame, key: list[str]) -> pd.DataFrame:
+    """Some feeds drop a train just before its terminal (SIR trips vanish after
+    Tompkinsville) or only pick it up after it leaves the first stop (D trips at
+    Norwood). When the missing stop is a short scheduled hop from the nearest one
+    seen, estimate it from that stop plus the typical time for that hop, measured
+    on trains where both ends were seen that day (the schedule's time if there are
+    none), and flag the trip in `ends_estimated`."""
+    s = a.dropna(subset=["sched_arr"]).sort_values(key + ["sched_seq"])
+    g = s.groupby(key)
+    nth = lambda i, cols: s.loc[g.cumcount(ascending=i >= 0) == (i if i >= 0 else -i - 1), key + cols].set_index(key)
+    first = nth(1, ["station", "dep", "sched_dep"])
+    first.columns = ["f_st", "f_act", "f_sched"]
+    head = g[["station", "dep", "sched_dep"]].first()
+    head.columns = ["h_st", "h_act", "h_sched"]
+    last = g[["station", "arr", "sched_arr"]].last()
+    last.columns = ["l_st", "l_act", "l_sched"]
+    prev = nth(-2, ["station", "arr", "sched_arr"])
+    prev.columns = ["p_st", "p_act", "p_sched"]
+    t = t.join(head, on=key).join(first, on=key).join(last, on=key).join(prev, on=key)
+    # typical first and last hops, from trips that saw both stops of the hop
+    seen_o = t.act_start.notna() & (t.h_st == t.origin)
+    hop_o = (t.f_act - t.act_start)[seen_o].groupby([t.route_id, t.origin, t.f_st]).median().rename("hop_o")
+    seen_e = t.act_end.notna() & (t.l_st == t.terminal)
+    hop_e = (t.act_end - t.p_act)[seen_e].groupby([t.route_id, t.p_st, t.terminal]).median().rename("hop_e")
+    t = t.join(hop_o, on=["route_id", "origin", "h_st"]).join(hop_e, on=["route_id", "l_st", "terminal"])
+    ms = t.act_start.isna() & t.h_act.notna() & (t.h_st != t.origin) & (t.h_sched - t.sched_start).between(1, END_GAP_S)
+    t.loc[ms, "act_start"] = t.h_act[ms] - t.hop_o[ms].fillna(t.h_sched[ms] - t.sched_start[ms])
+    me = t.act_end.isna() & t.l_act.notna() & (t.l_st != t.terminal) & (t.sched_end - t.l_sched).between(1, END_GAP_S)
+    t.loc[me, "act_end"] = t.l_act[me] + t.hop_e[me].fillna(t.sched_end[me] - t.l_sched[me])
+    t.loc[me, "sched_end_obs"] = t.sched_end[me]
+    t["ends_estimated"] = ms | me
+    return t.drop(columns=[c for c in t.columns if c[:2] in ("h_", "f_", "l_", "p_") or c in ("hop_o", "hop_e")])
+
+
 def subway_trip_rows(arr: pd.DataFrame) -> pd.DataFrame:
     """One row per (day, train trip), unscored."""
     a = arr.dropna(subset=["trip_id"])
@@ -92,6 +129,7 @@ def subway_trip_rows(arr: pd.DataFrame) -> pd.DataFrame:
     e = a[a.station == a.terminal].drop_duplicates(key)[key + ["arr", "sched_arr"]].rename(
         columns={"arr": "act_end", "sched_arr": "sched_end_obs"})
     t = t.merge(o, on=key, how="left").merge(e, on=key, how="left").merge(meta, on="trip_id", how="left")
+    t = _fill_missing_ends(t, a, key)
     t["complete"] = t.act_start.notna() & t.act_end.notna() & (t.n_obs >= 0.8 * t.n_sched)
     t["runtime"] = t.act_end - t.act_start
     t["end_delay"] = t.act_end - t.sched_end
