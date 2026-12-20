@@ -116,10 +116,34 @@ def _fill_missing_ends(t: pd.DataFrame, a: pd.DataFrame, key: list[str]) -> pd.D
     return t.drop(columns=[c for c in t.columns if c[:2] in ("h_", "f_", "l_", "p_") or c in ("hop_o", "hop_e")])
 
 
+def _rematch_old_ids(a: pd.DataFrame, meta: pd.DataFrame) -> pd.DataFrame:
+    """Rebuilding an old day after its supplemented schedule was cleaned up falls back
+    to the regular timetable, whose trip IDs carry a different prefix. Point those
+    trips at the same trip in that timetable by its key (origin time, route,
+    direction, pattern), then by the shorter key without the pattern."""
+    from .gtfs_static import canon_key, short_key, subway_trip_key
+    missing = ~a.trip_id.isin(meta.trip_id)
+    if not missing.any():
+        return a
+    k = meta[["trip_id", "trip_key"]].copy()
+    k["canon"] = k.trip_key.map(canon_key)
+    k["short"] = k.canon.map(short_key)
+    full = k.drop_duplicates("canon").set_index("canon").trip_id
+    short = k.drop_duplicates("short").set_index("short").trip_id
+    old = pd.Series(a.loc[missing, "trip_id"].unique())
+    canon = old.map(lambda x: canon_key(subway_trip_key(x)))
+    new = canon.map(full).fillna(canon.map(short_key).map(short))
+    remap = dict(zip(old, new))
+    a = a.copy()
+    a.loc[missing, "trip_id"] = a.loc[missing, "trip_id"].map(remap)
+    return a.dropna(subset=["trip_id"])
+
+
 def subway_trip_rows(arr: pd.DataFrame) -> pd.DataFrame:
     """One row per (day, train trip), unscored."""
     a = arr.dropna(subset=["trip_id"])
     meta = subway_static_meta(sorted(a.date.unique()))
+    a = _rematch_old_ids(a, meta)
     a = a.merge(meta[["trip_id", "origin", "terminal"]], on="trip_id")
     key = ["date", "rt_trip_id"]
     g = a.groupby(key)
